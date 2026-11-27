@@ -401,24 +401,9 @@ export default function Home() {
 
         <AlertSubscribeWidget />
 
-        {/* Push + Telegram row */}
+        {/* Push notifications */}
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '24px' }}>
           <PushNotifyButton />
-          <a
-            href="https://t.me/sarkarisuccess"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              padding: '10px 18px',
-              backgroundColor: '#0088cc',
-              color: 'white',
-              borderRadius: '8px', textDecoration: 'none',
-              fontSize: '13px', fontWeight: '700',
-            }}
-          >
-            <span style={{ fontSize: '16px' }}>✈️</span> Join Telegram Channel
-          </a>
         </div>
 
         <div id="jobs" style={{ marginBottom: '40px' }}>

@@ -149,12 +149,6 @@ export default function DashboardPage() {
               Subscribe Free →
             </a>
           </div>
-          <div style={{ backgroundColor: '#e0f2fe', borderRadius: '12px', padding: '20px', border: '1px solid #bae6fd', textAlign: 'center' }}>
-            <p style={{ margin: '0 0 10px', color: '#0369a1', fontWeight: '600', fontSize: '14px' }}>✈️ Join Telegram Channel</p>
-            <a href="https://t.me/sarkarisuccess" target="_blank" rel="noopener noreferrer" style={{ backgroundColor: '#0088cc', color: 'white', padding: '8px 18px', borderRadius: '8px', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>
-              @sarkarisuccess →
-            </a>
-          </div>
         </div>
       </div>
 

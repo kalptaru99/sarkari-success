@@ -51,7 +51,7 @@ const FAQ = [
   },
   {
     q: 'नई सरकारी नौकरी का अलर्ट कैसे पाएं?',
-    a: 'Sarkari Success पर Email Alert subscribe करें या Telegram Channel join करें। हर नई भर्ती का नोटिफिकेशन तुरंत मिलेगा — बिल्कुल मुफ्त।',
+    a: 'Sarkari Success पर Email Alert subscribe करें। हर नई भर्ती का नोटिफिकेशन तुरंत मिलेगा — बिल्कुल मुफ्त।',
   },
 ];
 
@@ -104,7 +104,6 @@ export default function HindiPage() {
           <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
             <Link href="/" style={{ color: '#93c5fd', fontSize: '13px', textDecoration: 'none' }}>Latest Jobs</Link>
             <Link href="/sarkarigpt" style={{ color: '#93c5fd', fontSize: '13px', textDecoration: 'none' }}>SarkariGPT</Link>
-            <a href="https://t.me/sarkarisuccess" target="_blank" rel="noopener noreferrer" style={{ color: '#93c5fd', fontSize: '13px', textDecoration: 'none' }}>✈️ Telegram</a>
           </div>
         </div>
       </div>
@@ -188,15 +187,12 @@ export default function HindiPage() {
         <div style={{ backgroundColor: 'white', borderRadius: '16px', padding: '28px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', border: '1px solid #f1f5f9', marginBottom: '44px' }}>
           <h2 style={{ color: '#1e3a8a', margin: '0 0 8px', fontSize: '20px', fontWeight: '800' }}>🔔 नई नौकरी का अलर्ट पाएं — बिल्कुल मुफ्त</h2>
           <p style={{ color: '#374151', margin: '0 0 20px', fontSize: '14px', lineHeight: '1.7' }}>
-            Sarkari Success पर हर दिन नई सरकारी नौकरियाँ अपडेट होती हैं। Email या Telegram से अलर्ट subscribe करें और कोई भी भर्ती miss न करें।
+            Sarkari Success पर हर दिन नई सरकारी नौकरियाँ अपडेट होती हैं। Email Alert subscribe करें और कोई भी भर्ती miss न करें।
           </p>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             <Link href="/?subscribe=1" style={{ display: 'inline-block', backgroundColor: '#f97316', color: 'white', padding: '10px 24px', borderRadius: '8px', textDecoration: 'none', fontWeight: '700', fontSize: '14px' }}>
               📧 Email Alert Subscribe करें
             </Link>
-            <a href="https://t.me/sarkarisuccess" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', backgroundColor: '#0088cc', color: 'white', padding: '10px 24px', borderRadius: '8px', textDecoration: 'none', fontWeight: '700', fontSize: '14px' }}>
-              ✈️ Telegram Channel Join करें
-            </a>
           </div>
         </div>
 
@@ -280,7 +276,6 @@ export default function HindiPage() {
             <Link href="/hindi" style={{ color: 'white', textDecoration: 'none', fontSize: '13px', fontWeight: '700' }}>हिंदी</Link>
             <Link href="/sarkarigpt" style={{ color: '#93c5fd', textDecoration: 'none', fontSize: '13px' }}>SarkariGPT</Link>
             <Link href="/trust" style={{ color: '#93c5fd', textDecoration: 'none', fontSize: '13px' }}>Trust Center</Link>
-            <a href="https://t.me/sarkarisuccess" target="_blank" rel="noopener noreferrer" style={{ color: '#93c5fd', textDecoration: 'none', fontSize: '13px' }}>Telegram</a>
             <a href="mailto:contact.sarkarisuccess@gmail.com" style={{ color: '#93c5fd', textDecoration: 'none', fontSize: '13px' }}>Contact</a>
           </div>
           <p style={{ margin: 0, opacity: 0.6, fontSize: '12px' }}>
