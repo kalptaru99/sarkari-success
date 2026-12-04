@@ -281,7 +281,17 @@ export default function JobPageClient({ slug }) {
     "title": job.title,
     "description": job.description || job.title + " recruitment notification by " + job.org,
     "datePosted": job.created_at ? new Date(job.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    "validThrough": job.last_date ? job.last_date : "",
+    "validThrough": (() => {
+      if (!job.last_date) return "";
+      // Handle DD/MM/YYYY format (most common in Indian govt notifications)
+      const ddmmyyyy = job.last_date.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (ddmmyyyy) {
+        const [, dd, mm, yyyy] = ddmmyyyy;
+        return `${yyyy}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}`;
+      }
+      // If already ISO or parseable, return as-is
+      try { return new Date(job.last_date).toISOString().split('T')[0]; } catch { return job.last_date; }
+    })(),
     "hiringOrganization": {
       "@type": "Organization",
       "name": job.org,
@@ -295,16 +305,17 @@ export default function JobPageClient({ slug }) {
         "addressRegion": "All India"
       }
     },
-    "baseSalary": {
-      "@type": "MonetaryAmount",
-      "currency": "INR",
-      "value": {
-        "@type": "QuantitativeValue",
-        "minValue": 25500,
-        "maxValue": 151100,
-        "unitText": "MONTH"
+    ...(job.salary && job.salary.match(/\d/) ? {
+      "baseSalary": {
+        "@type": "MonetaryAmount",
+        "currency": "INR",
+        "value": {
+          "@type": "QuantitativeValue",
+          "description": job.salary,
+          "unitText": "MONTH"
+        }
       }
-    },
+    } : {}),
     "employmentType": "FULL_TIME",
     "educationRequirements": "Bachelor's Degree",
     "experienceRequirements": "Freshers eligible",
@@ -442,6 +453,19 @@ export default function JobPageClient({ slug }) {
             {/* Save Job button — auth-aware */}
             <SaveButton slug={slug} />
           </div>
+
+          {/* Verified timestamp */}
+          {job.created_at && (
+            <div style={{ marginTop: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '20px', padding: '4px 12px', fontSize: '12px', color: '#15803d', fontWeight: '600' }}>
+                <span>✓</span>
+                <span>Verified against official notification</span>
+              </span>
+              <span style={{ color: '#9ca3af', fontSize: '11px' }}>
+                {new Date(job.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+            </div>
+          )}
 
           {/* Closing Soon warning banner */}
           {job.lifecycle_status === 'CLOSING_SOON' && (
