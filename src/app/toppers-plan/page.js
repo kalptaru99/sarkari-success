@@ -8,6 +8,71 @@ export default function ToppersPlan() {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState('monthly');
   const [lang, setLang] = useState('en');
+    const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState('');
+
+  const loadCheckout = () =>
+    new Promise((resolve) => {
+      if (window.Razorpay) return resolve(true);
+      const s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.body.appendChild(s);
+    });
+
+  const handleBuy = async () => {
+    if (!session) { router.push('/login'); return; }
+    setPayError('');
+    setPaying(true);
+    try {
+      const ok = await loadCheckout();
+      if (!ok) throw new Error('Could not load the payment window. Check your internet.');
+
+      const res = await fetch('/api/razorpay/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: selectedPlan }),
+      });
+      const order = await res.json();
+      if (!res.ok) throw new Error(order.error || 'Could not start payment');
+
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: 'Sarkari Success',
+        description: "Topper's Plan - " + plans[selectedPlan].label,
+        prefill: { name: session.user?.name || '', email: session.user?.email || '' },
+        theme: { color: '#1e3a8a' },
+        handler: async (response) => {
+          try {
+            const v = await fetch('/api/razorpay/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(response),
+            });
+            const data = await v.json();
+            if (!v.ok) throw new Error(data.error || 'Verification failed');
+            router.push('/dashboard');
+          } catch (e) {
+            setPayError('Payment received but activation failed. Please email contact.sarkarisuccess@gmail.com with payment ID: ' + response.razorpay_payment_id);
+            setPaying(false);
+          }
+        },
+        modal: { ondismiss: () => setPaying(false) },
+      });
+      rzp.on('payment.failed', (r) => {
+        setPayError(r.error?.description || 'Payment failed. Please try again.');
+        setPaying(false);
+      });
+      rzp.open();
+    } catch (e) {
+      setPayError(e.message);
+      setPaying(false);
+    }
+  };
 
   const plans = {
     monthly: { label: 'Monthly', price: '₹99', period: 'per month', total: '₹99', savings: '', badge: '' },
@@ -265,10 +330,11 @@ export default function ToppersPlan() {
               ))}
             </div>
 
-            <button onClick={() => session ? alert('Razorpay coming soon!') : router.push('/login')}
+            <button onClick={handleBuy} disabled={paying}
               style={{ width: '100%', backgroundColor: '#1e3a8a', color: 'white', padding: '18px', borderRadius: '12px', border: 'none', fontSize: '18px', fontWeight: '900', cursor: 'pointer', marginBottom: '12px' }}>
-              {c.buy_btn} — {plans[selectedPlan].total}
+              {paying ? 'Please wait...' : `${c.buy_btn} — ${plans[selectedPlan].total}`}
             </button>
+            {payError && <p style={{ color: '#b91c1c', fontSize: '13px', margin: '0 0 12px 0' }}>{payError}</p>}
             <p style={{ color: '#64748b', fontSize: '12px', margin: 0 }}>{c.secure}</p>
           </div>
         </div>
