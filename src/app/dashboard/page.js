@@ -16,6 +16,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [savedJobs, setSavedJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+    const [sub, setSub] = useState(null);
   const [removing, setRemoving] = useState({});
 
   useEffect(() => {
@@ -27,7 +28,13 @@ export default function DashboardPage() {
   useEffect(() => {
     if (session?.user) fetchSaved();
   }, [session]);
-
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch('/api/subscription')
+      .then(r => r.json())
+      .then(d => setSub(d))
+      .catch(() => setSub({ hasSubscription: false }));
+  }, [session]);
   const fetchSaved = async () => {
     try {
       const r = await fetch('/api/jobs/save?all=true');
@@ -86,7 +93,45 @@ export default function DashboardPage() {
           <h1 style={{ color: '#1e3a8a', fontSize: '26px', margin: '0 0 4px' }}>My Dashboard</h1>
           <p style={{ color: '#6b7280', margin: 0, fontSize: '14px' }}>Track saved jobs and get notified of status changes</p>
         </div>
-
+        {/* Premium plan section */}
+        {sub && (sub.hasSubscription ? (
+          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '22px', boxShadow: '0 2px 6px rgba(0,0,0,0.06)', marginBottom: '28px', border: '2px solid #1e3a8a' }}>
+            <h2 style={{ color: '#1e3a8a', fontSize: '18px', fontWeight: '800', margin: '0 0 4px' }}>👑 Topper's Plan — Active</h2>
+            {sub.expires_at && (
+              <p style={{ color: '#6b7280', fontSize: '13px', margin: '0 0 16px' }}>
+                Valid till {new Date(sub.expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+              {[
+                { href: '/english-ai', label: '📘 English AI' },
+                { href: '/maths-ai', label: '📗 Maths AI' },
+                { href: '/reasoning-ai', label: '🧩 Reasoning AI' },
+                { href: '/gk-ai', label: '🌍 GK/GS AI' },
+                { href: '/descriptive-ai', label: '✍️ Descriptive AI' },
+                { href: '/mission', label: '📅 AI Daily Mission' },
+                { href: '/coach', label: '🎯 AI Selection Coach' },
+                { href: '/revision', label: '🧠 AI Smart Revision' },
+                { href: '/learning-hub', label: '📚 AI Learning Hub' },
+                { href: '/rank-predictor', label: '📈 AI Rank Predictor' },
+                { href: '/selection-dna', label: '🧬 AI Selection DNA' },
+                { href: '/competition-report', label: '📊 Exam Intelligence Report' },
+                { href: '/sarkarigpt', label: '🤖 Unlimited SarkariGPT' },
+              ].map((f) => (
+                <a key={f.href} href={f.href} style={{ backgroundColor: '#eff6ff', color: '#1e3a8a', padding: '12px 14px', borderRadius: '8px', textDecoration: 'none', fontSize: '14px', fontWeight: '700' }}>
+                  {f.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div style={{ backgroundColor: '#fefce8', borderRadius: '12px', padding: '22px', marginBottom: '28px', border: '1px solid #fde68a', textAlign: 'center' }}>
+            <p style={{ color: '#92400e', fontWeight: '700', margin: '0 0 10px' }}>👑 Unlock all AI features with Topper's Plan</p>
+            <a href="/toppers-plan" style={{ backgroundColor: '#1e3a8a', color: 'white', padding: '10px 22px', borderRadius: '8px', textDecoration: 'none', fontWeight: 'bold', fontSize: '14px' }}>
+              See Plans →
+            </a>
+          </div>
+        ))}
         {/* Stats Row */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '28px' }}>
           {[
