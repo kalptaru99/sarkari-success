@@ -1,15 +1,33 @@
 import pool from '@/lib/db.js';
+
+export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 
 export const metadata = {
   title: 'UPSC Jobs 2026 — Latest UPSC Recruitment Notifications | Sarkari Success',
   description: 'Get latest UPSC Civil Services, CDS, NDA, CAPF, Engineering Services recruitment notifications 2026. Check vacancies, eligibility, last date and apply online.',
   keywords: 'UPSC jobs 2026, UPSC Civil Services 2026, UPSC CDS 2026, UPSC NDA 2026, UPSC CAPF 2026, IAS IPS IFS recruitment',
+  alternates: { canonical: 'https://sarkarisuccess.com/upsc' },
+  openGraph: {
+    title: 'UPSC Jobs 2026 — Latest UPSC Recruitment Notifications | Sarkari Success',
+    description: 'Get latest UPSC Civil Services, CDS, NDA, CAPF, Engineering Services recruitment notifications 2026. Check vacancies, eligibility, last date and apply online.',
+    url: 'https://sarkarisuccess.com/upsc',
+    siteName: 'Sarkari Success',
+    images: [{ url: 'https://sarkarisuccess.com/api/og', width: 1200, height: 630 }],
+    locale: 'en_IN',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'UPSC Jobs 2026 — Latest UPSC Recruitment Notifications | Sarkari Success',
+    description: 'Get latest UPSC Civil Services, CDS, NDA, CAPF, Engineering Services recruitment notifications 2026. Check vacancies, eligibility, last date and apply online.',
+    images: ['https://sarkarisuccess.com/api/og'],
+  },
 };
 
 export default async function UPSCPage() {
   const result = await pool.query(
-    `SELECT * FROM jobs WHERE category = 'UPSC' ORDER BY created_at DESC`
+    `SELECT * FROM jobs WHERE category = 'UPSC' AND (lifecycle_status != 'CLOSED' OR lifecycle_status IS NULL) ORDER BY created_at DESC`
   );
   const jobs = result.rows;
 

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
 
 const examCalendar = [
   { exam: "SSC CGL Tier 1", date: "August 2026", daysLeft: 30 },
@@ -8,7 +9,189 @@ const examCalendar = [
   { exam: "UPSC Mains", date: "21 August 2026", daysLeft: 36 },
 ];
 
+const ALL_CATEGORIES = ['SSC', 'Railway', 'Banking', 'UPSC', 'Defence', 'State PSC', 'PSU', 'Teaching'];
+
+function AlertSubscribeWidget() {
+  const [email, setEmail] = useState('');
+  const [selectedCats, setSelectedCats] = useState(ALL_CATEGORIES);
+  const [status, setStatus] = useState('idle'); // idle | loading | success | error
+  const [message, setMessage] = useState('');
+  const [expanded, setExpanded] = useState(false);
+
+  const toggleCat = (cat) => {
+    setSelectedCats(prev =>
+      prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    if (!email.includes('@')) { setMessage('Please enter a valid email.'); setStatus('error'); return; }
+    setStatus('loading');
+    try {
+      const res = await fetch('/api/alerts/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, categories: selectedCats }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatus('success');
+        setMessage(data.message || 'Subscribed! You\'ll get alerts when new jobs are posted.');
+      } else {
+        setStatus('error');
+        setMessage(data.error || 'Something went wrong. Please try again.');
+      }
+    } catch {
+      setStatus('error');
+      setMessage('Network error. Please try again.');
+    }
+  };
+
+  if (status === 'success') {
+    return (
+      <div style={{ background: 'linear-gradient(135deg,#16a34a,#15803d)', borderRadius: '12px', padding: '20px 24px', marginBottom: '24px', textAlign: 'center', color: 'white' }}>
+        <div style={{ fontSize: '32px', marginBottom: '8px' }}>✅</div>
+        <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: '800' }}>You're subscribed!</h3>
+        <p style={{ margin: 0, fontSize: '13px', opacity: 0.9 }}>{message}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background: 'linear-gradient(135deg,#1e3a8a,#1e40af)', borderRadius: '12px', padding: '20px 24px', marginBottom: '24px', color: 'white' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: expanded ? '16px' : '0' }}>
+        <div>
+          <h3 style={{ margin: '0 0 4px', fontSize: '16px', fontWeight: '800' }}>🔔 Get Free Job Alerts on Email</h3>
+          <p style={{ margin: 0, fontSize: '12px', opacity: 0.8 }}>Be the first to know when new government jobs are posted</p>
+        </div>
+        {!expanded && (
+          <button onClick={() => setExpanded(true)} style={{ padding: '8px 20px', backgroundColor: '#f97316', color: 'white', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            Subscribe Free →
+          </button>
+        )}
+      </div>
+
+      {expanded && (
+        <form onSubmit={handleSubscribe}>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+            <input
+              type="email"
+              placeholder="Enter your email address"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+              style={{ flex: 1, minWidth: '200px', padding: '10px 14px', borderRadius: '8px', border: '2px solid rgba(255,255,255,0.3)', fontSize: '14px', backgroundColor: 'rgba(255,255,255,0.1)', color: 'white', outline: 'none' }}
+            />
+            <button type="submit" disabled={status === 'loading'} style={{ padding: '10px 20px', backgroundColor: '#f97316', color: 'white', border: 'none', borderRadius: '8px', fontSize: '14px', fontWeight: '700', cursor: status === 'loading' ? 'wait' : 'pointer' }}>
+              {status === 'loading' ? 'Subscribing...' : 'Get Alerts 🔔'}
+            </button>
+          </div>
+
+          <div style={{ marginBottom: '8px' }}>
+            <p style={{ margin: '0 0 8px', fontSize: '12px', opacity: 0.8 }}>Select categories (all selected by default):</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {ALL_CATEGORIES.map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => toggleCat(cat)}
+                  style={{
+                    padding: '4px 12px', borderRadius: '16px', fontSize: '12px', fontWeight: '600', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.4)',
+                    backgroundColor: selectedCats.includes(cat) ? 'rgba(255,255,255,0.25)' : 'transparent',
+                    color: 'white',
+                  }}
+                >
+                  {selectedCats.includes(cat) ? '✓ ' : ''}{cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {status === 'error' && (
+            <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#fca5a5' }}>{message}</p>
+          )}
+          <p style={{ margin: '8px 0 0', fontSize: '11px', opacity: 0.6 }}>Free forever · No spam · Unsubscribe anytime</p>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Browser push notification subscribe button.
+ * Registers the service worker and saves the subscription to /api/push/subscribe.
+ */
+function PushNotifyButton() {
+  const [state, setState] = useState('idle'); // idle | requesting | granted | denied | unsupported
+
+  useEffect(() => {
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+      setState('unsupported');
+      return;
+    }
+    if (Notification.permission === 'granted') setState('granted');
+    else if (Notification.permission === 'denied') setState('denied');
+  }, []);
+
+  const subscribe = async () => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setState('unsupported');
+      return;
+    }
+    setState('requesting');
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') { setState('denied'); return; }
+
+      const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || 'BDacmr2Fvw0QUalVWBvG4kWCYnhHPGIuP8BxZ0ibKWz6g8MT3GS3JwcOPN30YVs_jILJSqtrkRKzPGMmGafNr6Q';
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON() }),
+      });
+      setState('granted');
+    } catch (err) {
+      console.error('Push subscribe error:', err);
+      setState('denied');
+    }
+  };
+
+  if (state === 'unsupported') return null;
+
+  return (
+    <button
+      onClick={subscribe}
+      disabled={state === 'granted' || state === 'requesting'}
+      style={{
+        display: 'flex', alignItems: 'center', gap: '8px',
+        padding: '10px 18px',
+        backgroundColor: state === 'granted' ? '#dcfce7' : '#1e3a8a',
+        color: state === 'granted' ? '#15803d' : 'white',
+        border: 'none', borderRadius: '8px', cursor: state === 'granted' ? 'default' : 'pointer',
+        fontSize: '13px', fontWeight: '700', transition: 'all 0.2s',
+      }}
+    >
+      {state === 'granted' ? '🔔 Notifications On' : state === 'requesting' ? '⏳ Enabling...' : state === 'denied' ? '🔕 Blocked in browser' : '🔔 Enable Push Alerts'}
+    </button>
+  );
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
+}
+
 export default function Home() {
+  const { data: session } = useSession();
   const [searchQuery, setSearchQuery] = useState("");
   const [jobs, setJobs] = useState([]);
   const [results, setResults] = useState([]);
@@ -45,9 +228,19 @@ export default function Home() {
           </div>
           <p style={{ color: '#374151', fontSize: '12px', margin: '2px 0 0 0' }}>AI-Powered Government Jobs, Results and Exam Updates</p>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <a href="/login" style={{ padding: '8px 16px', border: '2px solid #1e3a8a', borderRadius: '6px', color: '#1e3a8a', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>Login</a>
-          <a href="/register" style={{ padding: '8px 16px', backgroundColor: '#1e3a8a', borderRadius: '6px', color: 'white', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>Register Free</a>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          {session?.user ? (
+            <>
+              <a href="/profile" style={{ padding: '8px 16px', border: '2px solid #1e3a8a', borderRadius: '6px', color: '#1e3a8a', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>🎯 My Profile</a>
+              <a href="/dashboard" style={{ padding: '8px 16px', border: '2px solid #1e3a8a', borderRadius: '6px', color: '#1e3a8a', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>🔖 Saved Jobs</a>
+              <a href="/dashboard" style={{ padding: '8px 16px', backgroundColor: '#1e3a8a', borderRadius: '6px', color: 'white', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>My Dashboard</a>
+            </>
+          ) : (
+            <>
+              <a href="/login" style={{ padding: '8px 16px', border: '2px solid #1e3a8a', borderRadius: '6px', color: '#1e3a8a', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>Login</a>
+              <a href="/register" style={{ padding: '8px 16px', backgroundColor: '#1e3a8a', borderRadius: '6px', color: 'white', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold' }}>Register Free</a>
+            </>
+          )}
         </div>
       </header>
 
@@ -206,6 +399,13 @@ export default function Home() {
           </div>
         </div>
 
+        <AlertSubscribeWidget />
+
+        {/* Push notifications */}
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '24px' }}>
+          <PushNotifyButton />
+        </div>
+
         <div id="jobs" style={{ marginBottom: '40px' }}>
           <h2 style={{ fontSize: '22px', color: '#1e3a8a', margin: '0 0 16px 0' }}>Latest Sarkari Jobs</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
@@ -215,21 +415,34 @@ export default function Home() {
             {filteredJobs.length === 0 && searchQuery !== '' && (
               <div style={{ textAlign: 'center', padding: '40px', color: '#888', backgroundColor: 'white', borderRadius: '8px', gridColumn: '1/-1' }}>No jobs found for "{searchQuery}"</div>
             )}
-            {filteredJobs.map((job, index) => (
-              <a key={index} href={"/jobs/" + job.slug} style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-                <div style={{ fontSize: '28px' }}>🏛️</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  {job.is_new && <span style={{ backgroundColor: '#dc2626', color: 'white', fontSize: '9px', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold', flexShrink: 0 }}>NEW</span>}
+            {filteredJobs.map((job, index) => {
+              const status = job.lifecycle_status || 'OPEN';
+              const statusConfig = {
+                NEW:          { label: '🟢 New',          bg: '#dcfce7', color: '#15803d', border: '#86efac' },
+                OPEN:         { label: '🔵 Open',         bg: '#dbeafe', color: '#1d4ed8', border: '#93c5fd' },
+                CLOSING_SOON: { label: '🟡 Closing Soon', bg: '#fef9c3', color: '#a16207', border: '#fde047' },
+                CLOSED:       { label: '🔴 Closed',       bg: '#fee2e2', color: '#b91c1c', border: '#fca5a5' },
+                RESULT_OUT:   { label: '🏆 Result Out',   bg: '#f3e8ff', color: '#7e22ce', border: '#d8b4fe' },
+              };
+              const s = statusConfig[status] || statusConfig.OPEN;
+              return (
+                <a key={index} href={"/jobs/" + job.slug} style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', position: 'relative' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ fontSize: '28px' }}>🏛️</div>
+                    <span style={{ backgroundColor: s.bg, color: s.color, border: `1px solid ${s.border}`, fontSize: '10px', padding: '3px 8px', borderRadius: '20px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                      {s.label}
+                    </span>
+                  </div>
                   <p style={{ color: '#1e3a8a', fontWeight: '700', fontSize: '14px', margin: 0, lineHeight: '1.3' }}>{job.title}</p>
-                </div>
-                <p style={{ color: '#64748b', fontSize: '12px', margin: 0 }}>{job.org}</p>
-                <p style={{ color: '#1e3a8a', fontSize: '12px', fontWeight: '600', margin: 0 }}>Vacancies: {job.vacancies}</p>
-                <p style={{ color: '#dc2626', fontSize: '12px', fontWeight: '600', margin: 0 }}>Last Date: {job.last_date}</p>
-                <span style={{ backgroundColor: '#1e3a8a', color: 'white', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', textAlign: 'center', marginTop: 'auto' }}>
-                  View Details
-                </span>
-              </a>
-            ))}
+                  <p style={{ color: '#64748b', fontSize: '12px', margin: 0 }}>{job.org}</p>
+                  <p style={{ color: '#1e3a8a', fontSize: '12px', fontWeight: '600', margin: 0 }}>Vacancies: {job.vacancies}</p>
+                  <p style={{ color: '#dc2626', fontSize: '12px', fontWeight: '600', margin: 0 }}>Last Date: {job.last_date}</p>
+                  <span style={{ backgroundColor: '#1e3a8a', color: 'white', padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', textAlign: 'center', marginTop: 'auto' }}>
+                    View Details
+                  </span>
+                </a>
+              );
+            })}
           </div>
         </div>
 

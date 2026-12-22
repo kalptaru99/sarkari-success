@@ -1,15 +1,33 @@
 import pool from '@/lib/db.js';
+
+export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 
 export const metadata = {
   title: 'Teaching Jobs 2026 — Latest Teacher Recruitment Notifications | Sarkari Success',
   description: 'Get latest CTET, DSSSB, KVS, NVS, TGT, PGT, Primary Teacher recruitment notifications 2026. Check vacancies, eligibility and apply online for all Teaching jobs.',
   keywords: 'Teaching jobs 2026, CTET 2026, DSSSB teacher 2026, KVS recruitment 2026, NVS recruitment 2026, TGT PGT 2026, government teacher jobs',
+  alternates: { canonical: 'https://sarkarisuccess.com/teaching' },
+  openGraph: {
+    title: 'Teaching Jobs 2026 — Latest Teacher Recruitment Notifications | Sarkari Success',
+    description: 'Get latest CTET, DSSSB, KVS, NVS, TGT, PGT, Primary Teacher recruitment notifications 2026. Check vacancies, eligibility and apply online for all Teaching jobs.',
+    url: 'https://sarkarisuccess.com/teaching',
+    siteName: 'Sarkari Success',
+    images: [{ url: 'https://sarkarisuccess.com/api/og', width: 1200, height: 630 }],
+    locale: 'en_IN',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Teaching Jobs 2026 — Latest Teacher Recruitment Notifications | Sarkari Success',
+    description: 'Get latest CTET, DSSSB, KVS, NVS, TGT, PGT, Primary Teacher recruitment notifications 2026. Check vacancies, eligibility and apply online for all Teaching jobs.',
+    images: ['https://sarkarisuccess.com/api/og'],
+  },
 };
 
 export default async function TeachingPage() {
   const result = await pool.query(
-    `SELECT * FROM jobs WHERE category = 'Teaching' ORDER BY created_at DESC`
+    `SELECT * FROM jobs WHERE category = 'Teaching' AND (lifecycle_status != 'CLOSED' OR lifecycle_status IS NULL) ORDER BY created_at DESC`
   );
   const jobs = result.rows;
 

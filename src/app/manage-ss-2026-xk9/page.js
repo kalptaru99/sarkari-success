@@ -613,6 +613,530 @@ function AdmitCardForm() {
     </div>
   );
 }
+function LifecyclePanel() {
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [recalcLoading, setRecalcLoading] = useState(false);
+  const [recalcResult, setRecalcResult] = useState(null);
+  const [filter, setFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const CRON_SECRET = 'sarkari_success_cron_secret_2026';
+
+  const statusColors = {
+    NEW: { bg: '#dcfce7', color: '#16a34a', label: '🟢 New' },
+    OPEN: { bg: '#dbeafe', color: '#2563eb', label: '🔵 Open' },
+    CLOSING_SOON: { bg: '#fef9c3', color: '#d97706', label: '🟡 Closing Soon' },
+    CLOSED: { bg: '#fee2e2', color: '#dc2626', label: '🔴 Closed' },
+    RESULT_OUT: { bg: '#ede9fe', color: '#7c3aed', label: '🏆 Result Out' },
+  };
+
+  useEffect(() => {
+    loadJobs();
+  }, []);
+
+  const loadJobs = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/jobs?limit=200');
+      const data = await res.json();
+      setJobs(data.jobs || []);
+    } catch { setJobs([]); }
+    setLoading(false);
+  };
+
+  const runRecalculate = async () => {
+    setRecalcLoading(true);
+    setRecalcResult(null);
+    try {
+      const res = await fetch('/api/lifecycle/recalculate-all', {
+        headers: { Authorization: `Bearer ${CRON_SECRET}` },
+      });
+      const data = await res.json();
+      setRecalcResult(data);
+      await loadJobs();
+    } catch (e) {
+      setRecalcResult({ error: 'Failed to recalculate' });
+    }
+    setRecalcLoading(false);
+  };
+
+  const filteredJobs = jobs.filter(j => {
+    const matchStatus = filter === 'ALL' || (j.lifecycle_status || 'OPEN') === filter;
+    const matchSearch = !search || j.title.toLowerCase().includes(search.toLowerCase()) || j.org.toLowerCase().includes(search.toLowerCase());
+    return matchStatus && matchSearch;
+  });
+
+  const counts = jobs.reduce((acc, j) => {
+    const s = j.lifecycle_status || 'OPEN';
+    acc[s] = (acc[s] || 0) + 1;
+    return acc;
+  }, {});
+
+  return (
+    <div>
+      {/* Stats row */}
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
+        {Object.entries(statusColors).map(([key, val]) => (
+          <div key={key}
+            onClick={() => setFilter(filter === key ? 'ALL' : key)}
+            style={{ backgroundColor: val.bg, color: val.color, padding: '10px 18px', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', border: filter === key ? `2px solid ${val.color}` : '2px solid transparent' }}>
+            {val.label} — {counts[key] || 0}
+          </div>
+        ))}
+        <div onClick={() => setFilter('ALL')}
+          style={{ backgroundColor: '#f1f5f9', color: '#475569', padding: '10px 18px', borderRadius: '10px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', border: filter === 'ALL' ? '2px solid #475569' : '2px solid transparent' }}>
+          ALL — {jobs.length}
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <input
+          type="text"
+          placeholder="Search jobs..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          style={{ flex: 1, minWidth: '200px', padding: '10px 14px', border: '1px solid #ddd', borderRadius: '8px', fontSize: '14px' }}
+        />
+        <button
+          onClick={runRecalculate}
+          disabled={recalcLoading}
+          style={{ backgroundColor: '#1e3a8a', color: 'white', padding: '10px 20px', borderRadius: '8px', border: 'none', fontWeight: 'bold', fontSize: '14px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          {recalcLoading ? '⏳ Running...' : '🔄 Recalculate All Status'}
+        </button>
+        <button onClick={loadJobs} style={{ backgroundColor: '#f1f5f9', color: '#475569', padding: '10px 16px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', cursor: 'pointer' }}>↻ Refresh</button>
+      </div>
+
+      {/* Recalc result */}
+      {recalcResult && (
+        <div style={{ backgroundColor: recalcResult.error ? '#fee2e2' : '#dcfce7', color: recalcResult.error ? '#dc2626' : '#16a34a', padding: '14px 18px', borderRadius: '10px', marginBottom: '20px', fontSize: '14px' }}>
+          {recalcResult.error ? `❌ ${recalcResult.error}` : (
+            <span>✅ Done in {recalcResult.duration_ms}ms — <strong>{recalcResult.stats?.updated || 0} jobs updated</strong>, {recalcResult.stats?.unchanged || 0} unchanged, {recalcResult.stats?.total || 0} total</span>
+          )}
+        </div>
+      )}
+
+      {/* Jobs table */}
+      {loading ? (
+        <p style={{ color: '#666', textAlign: 'center', padding: '40px' }}>Loading jobs...</p>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {filteredJobs.length === 0 && <p style={{ color: '#999', textAlign: 'center', padding: '40px' }}>No jobs match this filter.</p>}
+          {filteredJobs.map((job, i) => {
+            const status = job.lifecycle_status || 'OPEN';
+            const badge = statusColors[status] || statusColors.OPEN;
+            return (
+              <div key={i} style={{ backgroundColor: 'white', borderRadius: '10px', padding: '14px 18px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '200px' }}>
+                  <p style={{ margin: 0, fontWeight: '700', color: '#1e3a8a', fontSize: '14px' }}>{job.title}</p>
+                  <p style={{ margin: '2px 0 0', color: '#666', fontSize: '12px' }}>{job.org} · Last date: {job.last_date || 'N/A'}</p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                  <span style={{ backgroundColor: badge.bg, color: badge.color, padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '700' }}>{badge.label}</span>
+                  {job.human_verified && <span style={{ backgroundColor: '#dcfce7', color: '#16a34a', padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>✓ Verified</span>}
+                  {job.is_duplicate && <span style={{ backgroundColor: '#fee2e2', color: '#dc2626', padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: '700' }}>Duplicate</span>}
+                  <a href={`/api/lifecycle/status?slug=${job.slug}`} target="_blank" rel="noreferrer"
+                    style={{ backgroundColor: '#f1f5f9', color: '#475569', padding: '4px 10px', borderRadius: '6px', fontSize: '11px', textDecoration: 'none', fontWeight: '600' }}>
+                    JSON ↗
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DeduplicatePanel() {
+  const [clusters, setClusters] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [flagging, setFlagging] = useState(false);
+  const [result, setResult] = useState(null);
+  const [minScore, setMinScore] = useState(0.65);
+  const CRON_SECRET = 'sarkari_success_cron_secret_2026';
+
+  const findDuplicates = async () => {
+    setLoading(true);
+    setResult(null);
+    try {
+      const res = await fetch(`/api/lifecycle/deduplicate?min_score=${minScore}&limit=100`);
+      const data = await res.json();
+      setClusters(data.clusters || []);
+      setResult({ found: data.total_clusters, potential: data.total_potential_duplicates });
+    } catch (e) {
+      setResult({ error: 'Failed to fetch duplicates' });
+    }
+    setLoading(false);
+  };
+
+  const flagAll = async () => {
+    if (!confirm(`Flag ${clusters.reduce((s, c) => s + c.duplicates.length, 0)} jobs as duplicates and hide them?`)) return;
+    setFlagging(true);
+    try {
+      const res = await fetch(`/api/lifecycle/deduplicate?min_score=${minScore}&limit=100&auto_flag=true`, {
+        headers: { Authorization: `Bearer ${CRON_SECRET}` },
+      });
+      const data = await res.json();
+      setResult({ flagged: data.auto_flagged, found: data.total_clusters });
+      setClusters([]);
+    } catch (e) {
+      setResult({ error: 'Failed to flag duplicates' });
+    }
+    setFlagging(false);
+  };
+
+  const flagOne = async (primaryId, dupId, dupTitle) => {
+    if (!confirm(`Mark "${dupTitle}" as duplicate?`)) return;
+    try {
+      const res = await fetch('/api/lifecycle/deduplicate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CRON_SECRET}` },
+        body: JSON.stringify({ primary_id: primaryId, duplicate_id: dupId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setClusters(prev => prev.map(c => ({
+          ...c,
+          duplicates: c.duplicates.filter(d => d.id !== dupId),
+        })).filter(c => c.duplicates.length > 0));
+      }
+    } catch {}
+  };
+
+  return (
+    <div>
+      <h2 style={{ color: '#1e3a8a', margin: '0 0 4px 0' }}>🔁 Deduplication</h2>
+      <p style={{ color: '#666', fontSize: '13px', marginBottom: '20px' }}>
+        Find and hide duplicate job listings. Duplicates are hidden from the public site but kept in DB.
+      </p>
+
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <label style={{ fontSize: '13px', color: '#444' }}>
+          Min similarity:&nbsp;
+          <select value={minScore} onChange={e => setMinScore(+e.target.value)}
+            style={{ padding: '4px 8px', border: '1px solid #ddd', borderRadius: '4px' }}>
+            <option value={0.5}>50% (catch more)</option>
+            <option value={0.65}>65% (recommended)</option>
+            <option value={0.75}>75% (strict)</option>
+            <option value={0.9}>90% (near-exact)</option>
+          </select>
+        </label>
+        <button onClick={findDuplicates} disabled={loading}
+          style={{ padding: '8px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+          {loading ? '🔍 Scanning…' : '🔍 Find Duplicates'}
+        </button>
+        {clusters.length > 0 && (
+          <button onClick={flagAll} disabled={flagging}
+            style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+            {flagging ? '⏳ Flagging…' : `🚩 Flag All ${clusters.reduce((s,c) => s+c.duplicates.length,0)} Duplicates`}
+          </button>
+        )}
+      </div>
+
+      {result && (
+        <div style={{ padding: '10px 14px', borderRadius: '6px', marginBottom: '16px',
+          background: result.error ? '#fee2e2' : result.flagged !== undefined ? '#dcfce7' : '#dbeafe',
+          color: result.error ? '#dc2626' : result.flagged !== undefined ? '#16a34a' : '#1e3a8a',
+          fontSize: '14px' }}>
+          {result.error ? `❌ ${result.error}` :
+           result.flagged !== undefined ? `✅ Flagged ${result.flagged} duplicate jobs. They are now hidden from the public site.` :
+           `Found ${result.found} duplicate clusters with ${result.potential} duplicate jobs.`}
+        </div>
+      )}
+
+      {clusters.map((cluster, ci) => (
+        <div key={ci} style={{ border: '1px solid #e5e7eb', borderRadius: '8px', marginBottom: '12px', overflow: 'hidden' }}>
+          <div style={{ background: '#f0f9ff', padding: '10px 14px', borderBottom: '1px solid #e5e7eb' }}>
+            <span style={{ fontWeight: 'bold', fontSize: '13px', color: '#1e3a8a' }}>✅ KEEP: </span>
+            <span style={{ fontSize: '13px' }}>{cluster.primary.title}</span>
+            <span style={{ fontSize: '12px', color: '#888', marginLeft: '8px' }}>#{cluster.primary.id} · {cluster.primary.org}</span>
+          </div>
+          {cluster.duplicates.map((dup, di) => (
+            <div key={di} style={{ padding: '8px 14px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ fontSize: '12px', background: '#fee2e2', color: '#dc2626', padding: '1px 5px', borderRadius: '3px', marginRight: '6px' }}>
+                  {Math.round((dup.score || 0) * 100)}%
+                </span>
+                <span style={{ fontSize: '13px' }}>{dup.title}</span>
+                <span style={{ fontSize: '12px', color: '#888', marginLeft: '6px' }}>#{dup.id} · {dup.org}</span>
+              </div>
+              <button onClick={() => flagOne(cluster.primary.id, dup.id, dup.title)}
+                style={{ padding: '4px 10px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', whiteSpace: 'nowrap' }}>
+                🚩 Flag
+              </button>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {clusters.length === 0 && result && !result.error && result.found === 0 && (
+        <p style={{ color: '#16a34a', fontSize: '14px' }}>✅ No duplicates found at this similarity threshold.</p>
+      )}
+    </div>
+  );
+}
+
+function AnalyticsPanel() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/admin/analytics')
+      .then(r => r.json())
+      .then(d => { setData(d); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return <p style={{ color: '#6b7280' }}>Loading analytics...</p>;
+  if (!data) return <p style={{ color: '#dc2626' }}>Failed to load analytics.</p>;
+
+  return (
+    <div>
+      <h2 style={{ color: '#1e3a8a', margin: '0 0 24px 0' }}>📊 Engagement Analytics</h2>
+
+      {/* Summary stats */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px', marginBottom: '28px' }}>
+        {[
+          { label: 'Total Saves', value: data.summary?.total_saves || 0, icon: '🔖', color: '#1e3a8a' },
+          { label: 'Unique Savers', value: data.summary?.unique_savers || 0, icon: '👥', color: '#15803d' },
+          { label: 'Apply Clicks (7d)', value: data.summary?.apply_clicks_7d || 0, icon: '🖱️', color: '#7e22ce' },
+          { label: 'Profiles Created', value: data.summary?.profiles_count || 0, icon: '🎯', color: '#0369a1' },
+        ].map((s, i) => (
+          <div key={i} style={{ backgroundColor: '#f8fafc', borderRadius: '10px', padding: '16px', border: '1px solid #e5e7eb', textAlign: 'center' }}>
+            <div style={{ fontSize: '22px', marginBottom: '4px' }}>{s.icon}</div>
+            <div style={{ fontSize: '24px', fontWeight: '800', color: s.color }}>{s.value}</div>
+            <div style={{ fontSize: '12px', color: '#6b7280' }}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+        {/* Top saved jobs */}
+        <div>
+          <h3 style={{ color: '#1e3a8a', fontSize: '15px', margin: '0 0 12px', fontWeight: '800' }}>🔖 Most Saved Jobs</h3>
+          {(data.top_saved || []).length === 0 ? (
+            <p style={{ color: '#9ca3af', fontSize: '13px' }}>No saves yet</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {(data.top_saved || []).map((job, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                  <a href={`/jobs/${job.slug}`} target="_blank" rel="noreferrer" style={{ color: '#1e3a8a', fontWeight: '600', fontSize: '13px', textDecoration: 'none', flex: 1, marginRight: '8px' }}>
+                    {i + 1}. {job.title}
+                  </a>
+                  <span style={{ backgroundColor: '#dbeafe', color: '#1d4ed8', padding: '2px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                    {job.save_count} saves
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Top clicked jobs */}
+        <div>
+          <h3 style={{ color: '#1e3a8a', fontSize: '15px', margin: '0 0 12px', fontWeight: '800' }}>🖱️ Most Apply Clicks (7 days)</h3>
+          {(data.top_clicks || []).length === 0 ? (
+            <p style={{ color: '#9ca3af', fontSize: '13px' }}>No clicks tracked yet — clicks are logged from job pages</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {(data.top_clicks || []).map((job, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                  <a href={`/jobs/${job.slug}`} target="_blank" rel="noreferrer" style={{ color: '#1e3a8a', fontWeight: '600', fontSize: '13px', textDecoration: 'none', flex: 1, marginRight: '8px' }}>
+                    {i + 1}. {job.slug}
+                  </a>
+                  <span style={{ backgroundColor: '#f3e8ff', color: '#7e22ce', padding: '2px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                    {job.click_count} clicks
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Category save breakdown */}
+        <div>
+          <h3 style={{ color: '#1e3a8a', fontSize: '15px', margin: '0 0 12px', fontWeight: '800' }}>📂 Saves by Category</h3>
+          {(data.by_category || []).length === 0 ? (
+            <p style={{ color: '#9ca3af', fontSize: '13px' }}>No category data yet</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {(data.by_category || []).map((row, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 14px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                  <span style={{ color: '#374151', fontSize: '13px', fontWeight: '600' }}>{row.category || 'Unknown'}</span>
+                  <span style={{ color: '#6b7280', fontSize: '13px' }}>{row.count} saves</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Candidate profile distribution */}
+        <div>
+          <h3 style={{ color: '#1e3a8a', fontSize: '15px', margin: '0 0 12px', fontWeight: '800' }}>🎯 Profile Education Distribution</h3>
+          {(data.edu_distribution || []).length === 0 ? (
+            <p style={{ color: '#9ca3af', fontSize: '13px' }}>No profiles yet</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {(data.edu_distribution || []).map((row, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 14px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                  <span style={{ color: '#374151', fontSize: '13px', fontWeight: '600' }}>{row.education || 'Not set'}</span>
+                  <span style={{ color: '#6b7280', fontSize: '13px' }}>{row.count} users</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HealthPanel() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/admin/health')
+      .then(r => r.json())
+      .then(d => { setData(d); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return <p style={{ color: '#6b7280' }}>Loading health data...</p>;
+  if (!data) return <p style={{ color: '#dc2626' }}>Failed to load health data.</p>;
+
+  const slaBg = data.freshness.sla_pct >= 90 ? '#dcfce7' : data.freshness.sla_pct >= 70 ? '#fef9c3' : '#fee2e2';
+  const slaColor = data.freshness.sla_pct >= 90 ? '#15803d' : data.freshness.sla_pct >= 70 ? '#a16207' : '#b91c1c';
+
+  return (
+    <div>
+      <h2 style={{ color: '#1e3a8a', margin: '0 0 24px' }}>🩺 Site Health & Retention</h2>
+
+      {/* Freshness SLA */}
+      <h3 style={{ color: '#374151', margin: '0 0 12px', fontSize: '15px' }}>📡 Data Freshness</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '28px' }}>
+        {[
+          { label: 'Freshness SLA', value: `${data.freshness.sla_pct}%`, sub: 'updated <24h', bg: slaBg, color: slaColor },
+          { label: 'Fresh (<24h)', value: data.freshness.fresh_24h, sub: 'jobs', bg: '#f0fdf4', color: '#15803d' },
+          { label: 'Stale (>48h)', value: data.freshness.stale, sub: 'jobs need review', bg: data.freshness.stale > 0 ? '#fee2e2' : '#f0fdf4', color: data.freshness.stale > 0 ? '#b91c1c' : '#15803d' },
+          { label: 'Avg Age', value: `${data.freshness.avg_hours_since_update}h`, sub: 'since last update', bg: '#f8fafc', color: '#374151' },
+          { label: 'Total Active', value: data.freshness.total_active, sub: 'jobs tracked', bg: '#eff6ff', color: '#1d4ed8' },
+        ].map((s, i) => (
+          <div key={i} style={{ backgroundColor: s.bg, borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
+            <div style={{ fontSize: '22px', fontWeight: '800', color: s.color }}>{s.value}</div>
+            <div style={{ fontSize: '12px', fontWeight: '700', color: '#374151', marginTop: '2px' }}>{s.label}</div>
+            <div style={{ fontSize: '11px', color: '#9ca3af' }}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Data Quality */}
+      <h3 style={{ color: '#374151', margin: '0 0 12px', fontSize: '15px' }}>⚠️ Data Quality — Open Jobs Missing Fields</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '28px' }}>
+        {[
+          { label: 'Missing Last Date', value: data.data_quality.missing_last_date },
+          { label: 'Missing Apply Link', value: data.data_quality.missing_apply_link },
+          { label: 'Missing Vacancies', value: data.data_quality.missing_vacancies },
+          { label: 'Missing Notif Link', value: data.data_quality.missing_notification_link },
+        ].map((q, i) => {
+          const bad = q.value > 0;
+          return (
+            <div key={i} style={{ backgroundColor: bad ? '#fff7ed' : '#f0fdf4', borderRadius: '10px', padding: '16px', textAlign: 'center', border: `1px solid ${bad ? '#fed7aa' : '#bbf7d0'}` }}>
+              <div style={{ fontSize: '22px', fontWeight: '800', color: bad ? '#c2410c' : '#15803d' }}>{q.value}</div>
+              <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>{q.label}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Retention metrics */}
+      <h3 style={{ color: '#374151', margin: '0 0 12px', fontSize: '15px' }}>📬 Retention Metrics</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '28px' }}>
+        {[
+          { label: 'Email Subscribers', value: data.email_subscribers.total, sub: `+${data.email_subscribers.new_7d} this week`, bg: '#eff6ff', color: '#1d4ed8' },
+          { label: 'New (30d)', value: data.email_subscribers.new_30d, sub: 'email sign-ups', bg: '#f0fdf4', color: '#15803d' },
+          { label: 'Ever Emailed', value: data.email_subscribers.ever_sent, sub: 'received ≥1 alert', bg: '#f8fafc', color: '#374151' },
+          { label: 'Push Subscribers', value: data.push_subscribers.total, sub: `+${data.push_subscribers.new_7d} this week`, bg: '#faf5ff', color: '#7c3aed' },
+          { label: 'Push Reached', value: data.push_subscribers.ever_reached, sub: 'received ≥1 push', bg: '#f8fafc', color: '#374151' },
+        ].map((s, i) => (
+          <div key={i} style={{ backgroundColor: s.bg, borderRadius: '10px', padding: '16px', textAlign: 'center' }}>
+            <div style={{ fontSize: '22px', fontWeight: '800', color: s.color }}>{s.value}</div>
+            <div style={{ fontSize: '12px', fontWeight: '700', color: '#374151', marginTop: '2px' }}>{s.label}</div>
+            <div style={{ fontSize: '11px', color: '#9ca3af' }}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Email opens chart */}
+      {data.open_events_30d.length > 0 && (
+        <div style={{ marginBottom: '28px' }}>
+          <h3 style={{ color: '#374151', margin: '0 0 12px', fontSize: '15px' }}>📈 Email Opens — Last 30 Days</h3>
+          <div style={{ backgroundColor: '#f8fafc', borderRadius: '10px', padding: '16px', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
+                  <th style={{ padding: '8px', textAlign: 'left', color: '#6b7280' }}>Date</th>
+                  <th style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>Total Opens</th>
+                  <th style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>Unique Openers</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.open_events_30d.slice(0, 14).map((row, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '8px', color: '#374151' }}>{new Date(row.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
+                    <td style={{ padding: '8px', textAlign: 'right', fontWeight: '600', color: '#1e3a8a' }}>{row.total_opens}</td>
+                    <td style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>{row.unique_openers}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Recent email batches */}
+      {data.email_batches.length > 0 && (
+        <div>
+          <h3 style={{ color: '#374151', margin: '0 0 12px', fontSize: '15px' }}>📤 Recent Email Batches</h3>
+          <div style={{ backgroundColor: '#f8fafc', borderRadius: '10px', padding: '16px', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
+                  <th style={{ padding: '8px', textAlign: 'left', color: '#6b7280' }}>Sent At</th>
+                  <th style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>Recipients</th>
+                  <th style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>Jobs</th>
+                  <th style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>Opens</th>
+                  <th style={{ padding: '8px', textAlign: 'right', color: '#6b7280' }}>Open Rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.email_batches.map((b, i) => {
+                  const openRate = b.recipient_count > 0 ? Math.round((b.opens / b.recipient_count) * 100) : 0;
+                  return (
+                    <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '8px', color: '#374151' }}>{new Date(b.sent_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td style={{ padding: '8px', textAlign: 'right', color: '#374151' }}>{b.recipient_count}</td>
+                      <td style={{ padding: '8px', textAlign: 'right', color: '#374151' }}>{b.job_count}</td>
+                      <td style={{ padding: '8px', textAlign: 'right', fontWeight: '600', color: '#1e3a8a' }}>{b.opens}</td>
+                      <td style={{ padding: '8px', textAlign: 'right', color: openRate >= 20 ? '#15803d' : openRate >= 10 ? '#a16207' : '#6b7280', fontWeight: '700' }}>{openRate}%</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <p style={{ margin: '16px 0 0', color: '#9ca3af', fontSize: '12px' }}>
+        Generated at {new Date(data.generated_at).toLocaleString('en-IN', { timeZone: 'Asia/Calcutta' })} IST
+      </p>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [activeTab, setActiveTab] = useState("addjob");
   const [authenticated, setAuthenticated] = useState(false);
@@ -807,6 +1331,10 @@ if (!authenticated) {
           { id: 'addadmitcard', label: '🪪 Add Admit Card' },
           { id: 'managejobs', label: '🗑️ Manage Jobs' },
           { id: 'autogenerate', label: '🤖 Auto Generate Questions' },
+          { id: 'lifecycle', label: '📡 Lifecycle' },
+          { id: 'deduplicate', label: '🔁 Deduplicate' },
+          { id: 'analytics', label: '📊 Analytics' },
+          { id: 'health', label: '🩺 Health' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1147,6 +1675,28 @@ if (!authenticated) {
         )}
         {activeTab === 'managejobs' && (
           <ManageJobs />
+        )}
+        {activeTab === 'lifecycle' && (
+          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '28px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+            <h2 style={{ color: '#1e3a8a', margin: '0 0 8px 0' }}>📡 Lifecycle Status Manager</h2>
+            <p style={{ color: '#666', fontSize: '13px', margin: '0 0 24px 0' }}>View and fix job status labels. Click "Recalculate All" to refresh every job's status from its deadline date.</p>
+            <LifecyclePanel />
+          </div>
+        )}
+        {activeTab === 'deduplicate' && (
+          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '28px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+            <DeduplicatePanel />
+          </div>
+        )}
+        {activeTab === 'analytics' && (
+          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '28px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+            <AnalyticsPanel />
+          </div>
+        )}
+        {activeTab === 'health' && (
+          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '28px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+            <HealthPanel />
+          </div>
         )}
        {/* Add Admit Card Tab */}
         {activeTab === 'addadmitcard' && (

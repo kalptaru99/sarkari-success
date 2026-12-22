@@ -1,15 +1,33 @@
 import pool from '@/lib/db.js';
+
+export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 
 export const metadata = {
   title: 'PSU Jobs 2026 — Latest Public Sector Undertaking Recruitment | Sarkari Success',
   description: 'Get latest BHEL, ONGC, NTPC, DRDO, HAL, ISRO, GAIL, SAIL recruitment notifications 2026. Check vacancies, eligibility and apply online for all PSU jobs.',
   keywords: 'PSU jobs 2026, BHEL recruitment 2026, ONGC recruitment 2026, NTPC recruitment 2026, DRDO recruitment 2026, HAL recruitment 2026, ISRO recruitment 2026',
+  alternates: { canonical: 'https://sarkarisuccess.com/psu' },
+  openGraph: {
+    title: 'PSU Jobs 2026 — Latest Public Sector Undertaking Recruitment | Sarkari Success',
+    description: 'Get latest BHEL, ONGC, NTPC, DRDO, HAL, ISRO, GAIL, SAIL recruitment notifications 2026. Check vacancies, eligibility and apply online for all PSU jobs.',
+    url: 'https://sarkarisuccess.com/psu',
+    siteName: 'Sarkari Success',
+    images: [{ url: 'https://sarkarisuccess.com/api/og', width: 1200, height: 630 }],
+    locale: 'en_IN',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'PSU Jobs 2026 — Latest Public Sector Undertaking Recruitment | Sarkari Success',
+    description: 'Get latest BHEL, ONGC, NTPC, DRDO, HAL, ISRO, GAIL, SAIL recruitment notifications 2026. Check vacancies, eligibility and apply online for all PSU jobs.',
+    images: ['https://sarkarisuccess.com/api/og'],
+  },
 };
 
 export default async function PSUPage() {
   const result = await pool.query(
-    `SELECT * FROM jobs WHERE category = 'PSU' ORDER BY created_at DESC`
+    `SELECT * FROM jobs WHERE category = 'PSU' AND (lifecycle_status != 'CLOSED' OR lifecycle_status IS NULL) ORDER BY created_at DESC`
   );
   const jobs = result.rows;
 

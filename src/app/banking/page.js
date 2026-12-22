@@ -1,15 +1,33 @@
 import pool from '@/lib/db.js';
+
+export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 
 export const metadata = {
   title: 'Banking Jobs 2026 — Latest Bank Recruitment Notifications | Sarkari Success',
   description: 'Get latest IBPS PO, Clerk, SBI PO, SBI Clerk, RBI recruitment notifications 2026. Check vacancies, eligibility, last date and apply online for all Banking jobs.',
   keywords: 'Banking jobs 2026, IBPS PO 2026, IBPS Clerk 2026, SBI PO 2026, SBI Clerk 2026, RBI 2026, bank recruitment',
+  alternates: { canonical: 'https://sarkarisuccess.com/banking' },
+  openGraph: {
+    title: 'Banking Jobs 2026 — Latest Bank Recruitment Notifications | Sarkari Success',
+    description: 'Get latest IBPS PO, Clerk, SBI PO, SBI Clerk, RBI recruitment notifications 2026. Check vacancies, eligibility, last date and apply online for all Banking jobs.',
+    url: 'https://sarkarisuccess.com/banking',
+    siteName: 'Sarkari Success',
+    images: [{ url: 'https://sarkarisuccess.com/api/og', width: 1200, height: 630 }],
+    locale: 'en_IN',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Banking Jobs 2026 — Latest Bank Recruitment Notifications | Sarkari Success',
+    description: 'Get latest IBPS PO, Clerk, SBI PO, SBI Clerk, RBI recruitment notifications 2026. Check vacancies, eligibility, last date and apply online for all Banking jobs.',
+    images: ['https://sarkarisuccess.com/api/og'],
+  },
 };
 
 export default async function BankingPage() {
   const result = await pool.query(
-    `SELECT * FROM jobs WHERE category = 'Banking' ORDER BY created_at DESC`
+    `SELECT * FROM jobs WHERE category = 'Banking' AND (lifecycle_status != 'CLOSED' OR lifecycle_status IS NULL) ORDER BY created_at DESC`
   );
   const jobs = result.rows;
 
